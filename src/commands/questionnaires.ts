@@ -132,11 +132,6 @@ function formatResponseDetail(r: QuestionnaireResponseDetailResponse): string {
   const stateLine = r.is_complete
     ? chalk.green(`Submitted ${r.submitted_at ? new Date(r.submitted_at).toLocaleString() : "—"}`)
     : chalk.yellow(`Draft · last saved ${new Date(r.updated_at).toLocaleString()}`);
-  // Drafts have no snapshot — fall back to schema rendering happens at the
-  // dashboard layer; the CLI just renders questions from whichever schema is
-  // present. If a draft response lacks a snapshot the questions list will be
-  // empty here, which is fine because draft answers are best inspected by
-  // their JSON keys (printed below in --format json).
   const renderSchema = r.schema_snapshot;
   const lines = [
     chalk.bold("Response"),
