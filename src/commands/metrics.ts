@@ -9,15 +9,20 @@ import { formatMetricEventsLog } from "../formatters/log.js";
 import { parsePositiveInt } from "../utils/parse.js";
 import { paginationHint } from "../utils/pagination.js";
 
-function formatMetricsTable(metrics: MetricDefinitionResponse[]): string {
+function formatMetricsTable(
+  metrics: MetricDefinitionResponse[],
+  opts: { showProject?: boolean } = {},
+): string {
   if (metrics.length === 0) return chalk.dim("No metrics defined");
 
+  const projectCol = opts.showProject ? "Project".padEnd(40) : "";
   const lines = [
-    chalk.bold("Slug".padEnd(30) + "Name".padEnd(30)),
-    "─".repeat(60),
+    chalk.bold(projectCol + "Slug".padEnd(30) + "Name".padEnd(30)),
+    "─".repeat(projectCol.length + 60),
   ];
   for (const m of metrics) {
-    lines.push(`${m.slug.padEnd(30)}${m.name.padEnd(30)}`);
+    const prefix = opts.showProject ? m.project_id.padEnd(40) : "";
+    lines.push(`${prefix}${m.slug.padEnd(30)}${m.name.padEnd(30)}`);
   }
   return lines.join("\n");
 }
@@ -87,11 +92,25 @@ export const metricsCommand = new Command("metrics")
 
 metricsCommand
   .command("list")
-  .description("List metric definitions")
-  .requiredOption("--project-id <id>", "Project ID")
-  .action(async (opts: { projectId: string }, cmd) => {
+  .description("List metric definitions for a project or across an entire team")
+  .option("--project-id <id>", "Project ID")
+  .option("--team-id <id>", "Team ID (lists every metric across accessible projects; mutually exclusive with --project-id)")
+  .action(async (opts: { projectId?: string; teamId?: string }, cmd) => {
+    if (!opts.projectId && !opts.teamId) {
+      cmd.error("error: required option '--project-id <id>' or '--team-id <id>' not specified");
+    }
+    if (opts.projectId && opts.teamId) {
+      cmd.error("error: --project-id and --team-id are mutually exclusive");
+    }
     const { client, globals } = createClient(cmd);
-    const metrics = await client.listMetrics(opts.projectId);
+    if (opts.teamId) {
+      const res = await client.listMetricsAcrossTeam(opts.teamId);
+      output(globals.format, res, () =>
+        formatMetricsTable(res.metrics, { showProject: true }),
+      );
+      return;
+    }
+    const metrics = await client.listMetrics(opts.projectId!);
     output(globals.format, metrics, () => formatMetricsTable(metrics));
   });
 

@@ -22,6 +22,7 @@ import type {
   FunnelDefinitionResponse,
   FunnelQueryParams,
   FunnelQueryResponse,
+  TeamFunnelListResponse,
   IssuesQueryParams,
   IssuesResponse,
   IssueDetailResponse,
@@ -71,6 +72,7 @@ import type {
   MetricQueryResponse,
   MetricEventsQueryParams,
   MetricEventsResponse,
+  TeamMetricListResponse,
   NotificationsListResponse,
   NotificationsUnreadCountResponse,
   MarkAllReadResponse,
@@ -224,6 +226,12 @@ export class OwlmetryClient {
     return result.metrics;
   }
 
+  async listMetricsAcrossTeam(teamId: string): Promise<TeamMetricListResponse> {
+    return this.request<TeamMetricListResponse>("GET", `/v1/metrics`, {
+      params: { team_id: teamId },
+    });
+  }
+
   async getMetric(slug: string, projectId: string): Promise<MetricDefinitionResponse> {
     return this.request<MetricDefinitionResponse>("GET", `/v1/projects/${projectId}/metrics/${slug}`);
   }
@@ -274,6 +282,12 @@ export class OwlmetryClient {
   // Funnels
   async listFunnels(projectId: string): Promise<{ funnels: FunnelDefinitionResponse[] }> {
     return this.request<{ funnels: FunnelDefinitionResponse[] }>("GET", `/v1/projects/${projectId}/funnels`);
+  }
+
+  async listFunnelsAcrossTeam(teamId: string): Promise<TeamFunnelListResponse> {
+    return this.request<TeamFunnelListResponse>("GET", `/v1/funnels`, {
+      params: { team_id: teamId },
+    });
   }
 
   async getFunnel(slug: string, projectId: string): Promise<FunnelDefinitionResponse> {

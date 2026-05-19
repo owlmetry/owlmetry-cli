@@ -6,15 +6,20 @@ import { createClient } from "../config.js";
 import { output } from "../formatters/index.js";
 import { resolveJsonArray } from "../utils/parse.js";
 
-function formatFunnelsTable(funnels: FunnelDefinitionResponse[]): string {
+function formatFunnelsTable(
+  funnels: FunnelDefinitionResponse[],
+  opts: { showProject?: boolean } = {},
+): string {
   if (funnels.length === 0) return chalk.dim("No funnels defined");
 
+  const projectCol = opts.showProject ? "Project".padEnd(40) : "";
   const lines = [
-    chalk.bold("Slug".padEnd(30) + "Name".padEnd(30) + "Steps"),
-    "\u2500".repeat(70),
+    chalk.bold(projectCol + "Slug".padEnd(30) + "Name".padEnd(30) + "Steps"),
+    "\u2500".repeat(projectCol.length + 70),
   ];
   for (const f of funnels) {
-    lines.push(`${f.slug.padEnd(30)}${f.name.padEnd(30)}${f.steps.length}`);
+    const prefix = opts.showProject ? f.project_id.padEnd(40) : "";
+    lines.push(`${prefix}${f.slug.padEnd(30)}${f.name.padEnd(30)}${f.steps.length}`);
   }
   return lines.join("\n");
 }
@@ -108,11 +113,25 @@ export const funnelsCommand = new Command("funnels")
 
 funnelsCommand
   .command("list")
-  .description("List funnel definitions")
-  .requiredOption("--project-id <id>", "Project ID")
-  .action(async (opts: { projectId: string }, cmd) => {
+  .description("List funnel definitions for a project or across an entire team")
+  .option("--project-id <id>", "Project ID")
+  .option("--team-id <id>", "Team ID (lists every funnel across accessible projects; mutually exclusive with --project-id)")
+  .action(async (opts: { projectId?: string; teamId?: string }, cmd) => {
+    if (!opts.projectId && !opts.teamId) {
+      cmd.error("error: required option '--project-id <id>' or '--team-id <id>' not specified");
+    }
+    if (opts.projectId && opts.teamId) {
+      cmd.error("error: --project-id and --team-id are mutually exclusive");
+    }
     const { client, globals } = createClient(cmd);
-    const result = await client.listFunnels(opts.projectId);
+    if (opts.teamId) {
+      const res = await client.listFunnelsAcrossTeam(opts.teamId);
+      output(globals.format, res, () =>
+        formatFunnelsTable(res.funnels, { showProject: true }),
+      );
+      return;
+    }
+    const result = await client.listFunnels(opts.projectId!);
     output(globals.format, result.funnels, () => formatFunnelsTable(result.funnels));
   });
 
