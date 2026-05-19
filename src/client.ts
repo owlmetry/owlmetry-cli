@@ -506,10 +506,15 @@ export class OwlmetryClient {
     return this.request<QuestionnaireResponseComment>("POST", `/v1/projects/${projectId}/questionnaires/${questionnaireId}/responses/${responseId}/comments`, { body });
   }
 
-  async getQuestionnaireAnalytics(projectId: string, questionnaireId: string, params: { is_dev?: boolean; data_mode?: string } = {}): Promise<QuestionnaireAnalyticsResponse> {
+  async getQuestionnaireAnalytics(
+    projectId: string,
+    questionnaireId: string,
+    params: { is_dev?: boolean; data_mode?: string; submitted_only?: boolean } = {},
+  ): Promise<QuestionnaireAnalyticsResponse> {
     const stringParams: Record<string, string> = {};
     if (params.is_dev !== undefined) stringParams.is_dev = String(params.is_dev);
     if (params.data_mode) stringParams.data_mode = params.data_mode;
+    if (params.submitted_only) stringParams.submitted_only = "true";
     return this.request<QuestionnaireAnalyticsResponse>("GET", `/v1/projects/${projectId}/questionnaires/${questionnaireId}/analytics`, { params: stringParams });
   }
 

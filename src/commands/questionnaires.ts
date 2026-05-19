@@ -16,6 +16,7 @@ import { paginationHint } from "../utils/pagination.js";
 
 function statusBadge(status: string): string {
   switch (status) {
+    case "draft": return chalk.yellow("✏️  draft");
     case "new": return chalk.red("🆕 new");
     case "in_review": return chalk.blue("👀 in_review");
     case "addressed": return chalk.green("✅ addressed");
@@ -62,6 +63,13 @@ function formatQuestionnaireTable(items: QuestionnaireSpec[], opts: { showProjec
 }
 
 function formatQuestionnaireDetail(q: QuestionnaireSpec): string {
+  const total = q.response_count ?? 0;
+  const submitted = q.submitted_count ?? 0;
+  const draftCount = Math.max(0, total - submitted);
+  const responseLine =
+    total > 0
+      ? `${total} ${chalk.dim(`(${submitted} completed, ${draftCount} in progress)`)}`
+      : "0";
   const lines = [
     chalk.bold("Questionnaire"),
     "",
@@ -70,7 +78,7 @@ function formatQuestionnaireDetail(q: QuestionnaireSpec): string {
     `  Name:         ${q.name}`,
     `  Description:  ${q.description ?? chalk.dim("—")}`,
     `  Active:       ${q.is_active ? chalk.green("yes") : chalk.gray("no")}`,
-    `  Responses:    ${q.response_count ?? 0}`,
+    `  Responses:    ${responseLine}`,
     `  Last:         ${q.last_response_at ? new Date(q.last_response_at).toLocaleString() : chalk.dim("—")}`,
     "",
     chalk.bold("  Schema:"),
@@ -121,10 +129,20 @@ function formatResponseTable(items: QuestionnaireResponseRecord[]): string {
 }
 
 function formatResponseDetail(r: QuestionnaireResponseDetailResponse): string {
+  const stateLine = r.is_complete
+    ? chalk.green(`Submitted ${r.submitted_at ? new Date(r.submitted_at).toLocaleString() : "—"}`)
+    : chalk.yellow(`Draft · last saved ${new Date(r.updated_at).toLocaleString()}`);
+  // Drafts have no snapshot — fall back to schema rendering happens at the
+  // dashboard layer; the CLI just renders questions from whichever schema is
+  // present. If a draft response lacks a snapshot the questions list will be
+  // empty here, which is fine because draft answers are best inspected by
+  // their JSON keys (printed below in --format json).
+  const renderSchema = r.schema_snapshot;
   const lines = [
     chalk.bold("Response"),
     "",
     `  ID:           ${r.id}`,
+    `  State:        ${stateLine}`,
     `  Status:       ${statusBadge(r.status)}`,
     `  Survey:       ${r.questionnaire_name ?? r.questionnaire_id} (${r.slug})`,
     `  App:          ${r.app_name ?? r.app_id}`,
@@ -138,7 +156,21 @@ function formatResponseDetail(r: QuestionnaireResponseDetailResponse): string {
     "",
     chalk.bold("  Answers:"),
   ];
-  for (const question of r.schema_snapshot.questions) {
+  if (!renderSchema) {
+    // No snapshot (draft response). Print the raw answers map so consumers
+    // still see the partial data.
+    const entries = Object.entries(r.answers as Record<string, unknown>);
+    if (entries.length === 0) {
+      lines.push(`    ${chalk.dim("(no answers yet)")}`);
+    } else {
+      for (const [key, value] of entries) {
+        lines.push(`    ${chalk.cyan(key)}`);
+        lines.push(`      ${Array.isArray(value) ? value.join(", ") : String(value)}`);
+      }
+    }
+    return appendComments(lines, r).join("\n");
+  }
+  for (const question of renderSchema.questions) {
     const answer = (r.answers as Record<string, unknown>)[question.id];
     let formatted: string;
     if (answer === undefined) {
@@ -156,6 +188,13 @@ function formatResponseDetail(r: QuestionnaireResponseDetailResponse): string {
     lines.push(`    ${chalk.cyan(question.title)}`);
     lines.push(`      ${formatted}`);
   }
+  return appendComments(lines, r).join("\n");
+}
+
+function appendComments(
+  lines: string[],
+  r: QuestionnaireResponseDetailResponse,
+): string[] {
   if (r.comments.length > 0) {
     lines.push("", chalk.bold("  Comments:"));
     for (const c of r.comments) {
@@ -165,15 +204,16 @@ function formatResponseDetail(r: QuestionnaireResponseDetailResponse): string {
       lines.push(`      ${c.body}`);
     }
   }
-  return lines.join("\n");
+  return lines;
 }
 
 function formatAnalytics(a: QuestionnaireAnalyticsResponse): string {
+  const draftCount = Math.max(0, a.total_responses - a.submitted_count);
   const lines = [
     chalk.bold("Analytics"),
     "",
     `  Slug:             ${a.slug}`,
-    `  Total responses:  ${a.total_responses}`,
+    `  Total responses:  ${a.total_responses} ${chalk.dim(`(${a.submitted_count} completed, ${draftCount} in progress)`)}`,
     "",
   ];
   for (const q of a.questions) {
@@ -368,11 +408,12 @@ questionnairesCommand
 
 questionnairesCommand
   .command("responses <questionnaireId>")
-  .description("List responses to a questionnaire")
+  .description("List responses to a questionnaire (drafts + submitted by default)")
   .requiredOption("--project-id <id>", "Project ID")
   .addOption(new Option("--status <s>", "Filter by status").choices([...QUESTIONNAIRE_RESPONSE_STATUSES]))
   .option("--app-id <id>", "Filter by app ID")
   .option("--dev", "Show dev responses only")
+  .option("--submitted-only", "Hide drafts; show only fully-submitted responses")
   .addOption(new Option("--data-mode <m>", "Data mode (production|development|all)"))
   .addOption(new Option("--limit <n>", "Max entries").argParser((v) => parsePositiveInt(v, "--limit")))
   .option("--cursor <cursor>", "Pagination cursor")
@@ -382,6 +423,7 @@ questionnairesCommand
     status?: string;
     appId?: string;
     dev?: boolean;
+    submittedOnly?: boolean;
     dataMode?: string;
     limit?: number;
     cursor?: string;
@@ -392,6 +434,7 @@ questionnairesCommand
     if (opts.status) params.status = opts.status;
     if (opts.appId) params.app_id = opts.appId;
     if (opts.dev) params.is_dev = "true";
+    if (opts.submittedOnly) params.submitted_only = "true";
     if (opts.dataMode) params.data_mode = opts.dataMode;
     if (opts.limit) params.limit = String(opts.limit);
     if (opts.cursor) params.cursor = opts.cursor;
@@ -454,15 +497,17 @@ questionnairesCommand
 
 questionnairesCommand
   .command("analytics <questionnaireId>")
-  .description("Pre-aggregated per-question analytics")
+  .description("Pre-aggregated per-question analytics (drafts + submitted by default)")
   .requiredOption("--project-id <id>", "Project ID")
   .option("--dev", "Show dev responses only")
+  .option("--submitted-only", "Compute rollups against fully-submitted responses only")
   .addOption(new Option("--data-mode <m>", "Data mode (production|development|all)"))
   .option("--format <format>", "Output format", "table")
-  .action(async (questionnaireId: string, opts: { projectId: string; dev?: boolean; dataMode?: string; format: OutputFormat }) => {
+  .action(async (questionnaireId: string, opts: { projectId: string; dev?: boolean; submittedOnly?: boolean; dataMode?: string; format: OutputFormat }) => {
     const client = await createClient();
     const a = await client.getQuestionnaireAnalytics(opts.projectId, questionnaireId, {
       is_dev: opts.dev ? true : undefined,
+      submitted_only: opts.submittedOnly,
       data_mode: opts.dataMode,
     });
     output(a, opts.format, () => formatAnalytics(a));
