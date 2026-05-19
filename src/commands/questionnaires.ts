@@ -258,6 +258,7 @@ questionnairesCommand
   .option("--app-id <id>", "Filter by app ID (only with --project-id)")
   .option("--active", "Show only active questionnaires")
   .option("--inactive", "Show only inactive questionnaires")
+  .addOption(new Option("--data-mode <m>", "Filter response counts by data mode (production|development|all)"))
   .addOption(new Option("--limit <n>", "Max entries").argParser((v) => parsePositiveInt(v, "--limit")))
   .option("--cursor <cursor>", "Pagination cursor (only with --project-id)")
   .option("--format <format>", "Output format (table|json)", "table")
@@ -267,6 +268,7 @@ questionnairesCommand
     appId?: string;
     active?: boolean;
     inactive?: boolean;
+    dataMode?: string;
     limit?: number;
     cursor?: string;
     format: OutputFormat;
@@ -280,9 +282,10 @@ questionnairesCommand
     const client = await createClient();
 
     if (opts.teamId) {
-      const params: { is_active?: string; limit?: string } = {};
+      const params: { is_active?: string; data_mode?: string; limit?: string } = {};
       if (opts.active) params.is_active = "true";
       if (opts.inactive) params.is_active = "false";
+      if (opts.dataMode) params.data_mode = opts.dataMode;
       if (opts.limit) params.limit = String(opts.limit);
       const res = await client.listQuestionnairesAcrossTeam(opts.teamId, params);
       output(res, opts.format, () => formatQuestionnaireTable(res.questionnaires, { showProject: true }));
@@ -293,6 +296,7 @@ questionnairesCommand
     if (opts.appId) params.app_id = opts.appId;
     if (opts.active) params.is_active = "true";
     if (opts.inactive) params.is_active = "false";
+    if (opts.dataMode) params.data_mode = opts.dataMode;
     if (opts.limit) params.limit = String(opts.limit);
     if (opts.cursor) params.cursor = opts.cursor;
     const res = await client.listQuestionnaires(opts.projectId!, params);
@@ -347,10 +351,11 @@ questionnairesCommand
   .command("view <id>")
   .description("Show questionnaire detail")
   .requiredOption("--project-id <id>", "Project ID")
+  .addOption(new Option("--data-mode <m>", "Filter response counts by data mode (production|development|all)"))
   .option("--format <format>", "Output format", "table")
-  .action(async (id: string, opts: { projectId: string; format: OutputFormat }) => {
+  .action(async (id: string, opts: { projectId: string; dataMode?: string; format: OutputFormat }) => {
     const client = await createClient();
-    const q = await client.getQuestionnaire(opts.projectId, id);
+    const q = await client.getQuestionnaire(opts.projectId, id, opts.dataMode ? { data_mode: opts.dataMode } : {});
     output(q, opts.format, () => formatQuestionnaireDetail(q));
   });
 

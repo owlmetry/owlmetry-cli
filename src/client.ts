@@ -463,7 +463,7 @@ export class OwlmetryClient {
 
   async listQuestionnairesAcrossTeam(
     teamId: string,
-    params: { is_active?: string; limit?: string } = {},
+    params: { is_active?: string; data_mode?: string; limit?: string } = {},
   ): Promise<TeamQuestionnaireListResponse> {
     const stringParams: Record<string, string> = { team_id: teamId };
     for (const [k, v] of Object.entries(params)) {
@@ -474,8 +474,18 @@ export class OwlmetryClient {
     });
   }
 
-  async getQuestionnaire(projectId: string, questionnaireId: string): Promise<QuestionnaireDetailResponse> {
-    return this.request<QuestionnaireDetailResponse>("GET", `/v1/projects/${projectId}/questionnaires/${questionnaireId}`);
+  async getQuestionnaire(
+    projectId: string,
+    questionnaireId: string,
+    params: { data_mode?: string } = {},
+  ): Promise<QuestionnaireDetailResponse> {
+    const stringParams: Record<string, string> = {};
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined) stringParams[k] = v;
+    }
+    return this.request<QuestionnaireDetailResponse>("GET", `/v1/projects/${projectId}/questionnaires/${questionnaireId}`, {
+      params: stringParams,
+    });
   }
 
   async createQuestionnaire(projectId: string, body: CreateQuestionnaireRequest): Promise<QuestionnaireSpec> {
