@@ -39,6 +39,7 @@ import type {
   CreateFeedbackCommentRequest,
   QuestionnaireQueryParams,
   QuestionnaireListResponse,
+  TeamQuestionnaireListResponse,
   QuestionnaireDetailResponse,
   QuestionnaireSpec,
   CreateQuestionnaireRequest,
@@ -444,6 +445,19 @@ export class OwlmetryClient {
   // Questionnaires
   async listQuestionnaires(projectId: string, params: Partial<QuestionnaireQueryParams> = {}): Promise<QuestionnaireListResponse> {
     return this.request<QuestionnaireListResponse>("GET", `/v1/projects/${projectId}/questionnaires`, { params: params as Record<string, string> });
+  }
+
+  async listQuestionnairesAcrossTeam(
+    teamId: string,
+    params: { is_active?: string; limit?: string } = {},
+  ): Promise<TeamQuestionnaireListResponse> {
+    const stringParams: Record<string, string> = { team_id: teamId };
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined) stringParams[k] = v;
+    }
+    return this.request<TeamQuestionnaireListResponse>("GET", `/v1/questionnaires`, {
+      params: stringParams,
+    });
   }
 
   async getQuestionnaire(projectId: string, questionnaireId: string): Promise<QuestionnaireDetailResponse> {

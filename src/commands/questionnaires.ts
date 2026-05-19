@@ -29,25 +29,29 @@ function loadSchema(filePath: string): QuestionnaireSchema {
   return JSON.parse(raw) as QuestionnaireSchema;
 }
 
-function formatQuestionnaireTable(items: QuestionnaireSpec[]): string {
+function formatQuestionnaireTable(items: QuestionnaireSpec[], opts: { showProject?: boolean } = {}): string {
   if (items.length === 0) return chalk.dim("No questionnaires");
+  const projectHeader = opts.showProject ? "Project".padEnd(38) : "";
   const lines = [
     chalk.bold(
+      projectHeader +
       "Slug".padEnd(28) +
       "Name".padEnd(28) +
       "Active".padEnd(10) +
       "Responses".padEnd(12) +
       "Last response",
     ),
-    "─".repeat(110),
+    "─".repeat(110 + (opts.showProject ? 38 : 0)),
   ];
   for (const q of items) {
+    const projectCol = opts.showProject ? q.project_id.slice(0, 36).padEnd(38) : "";
     const active = q.is_active ? chalk.green("✓ on") : chalk.gray("✗ off");
     const visLen = active.replace(/\x1b\[[0-9;]*m/g, "").length;
     const activePad = active + " ".repeat(Math.max(0, 10 - visLen));
     const last = q.last_response_at ? new Date(q.last_response_at).toLocaleString() : chalk.dim("—");
     lines.push(
-      q.slug.slice(0, 26).padEnd(28) +
+      projectCol +
+        q.slug.slice(0, 26).padEnd(28) +
         q.name.slice(0, 26).padEnd(28) +
         activePad +
         String(q.response_count ?? 0).padEnd(12) +
@@ -213,31 +217,50 @@ export const questionnairesCommand = new Command("questionnaires")
 
 questionnairesCommand
   .command("list")
-  .description("List questionnaires for a project")
-  .requiredOption("--project-id <id>", "Project ID")
-  .option("--app-id <id>", "Filter by app ID")
+  .description("List questionnaires for a project or across an entire team")
+  .option("--project-id <id>", "Project ID")
+  .option("--team-id <id>", "Team ID (lists every questionnaire across accessible projects; mutually exclusive with --project-id)")
+  .option("--app-id <id>", "Filter by app ID (only with --project-id)")
   .option("--active", "Show only active questionnaires")
   .option("--inactive", "Show only inactive questionnaires")
   .addOption(new Option("--limit <n>", "Max entries").argParser((v) => parsePositiveInt(v, "--limit")))
-  .option("--cursor <cursor>", "Pagination cursor")
+  .option("--cursor <cursor>", "Pagination cursor (only with --project-id)")
   .option("--format <format>", "Output format (table|json)", "table")
   .action(async (opts: {
-    projectId: string;
+    projectId?: string;
+    teamId?: string;
     appId?: string;
     active?: boolean;
     inactive?: boolean;
     limit?: number;
     cursor?: string;
     format: OutputFormat;
-  }) => {
+  }, cmd) => {
+    if (!opts.projectId && !opts.teamId) {
+      cmd.error("error: required option '--project-id <id>' or '--team-id <id>' not specified");
+    }
+    if (opts.projectId && opts.teamId) {
+      cmd.error("error: --project-id and --team-id are mutually exclusive");
+    }
     const client = await createClient();
+
+    if (opts.teamId) {
+      const params: { is_active?: string; limit?: string } = {};
+      if (opts.active) params.is_active = "true";
+      if (opts.inactive) params.is_active = "false";
+      if (opts.limit) params.limit = String(opts.limit);
+      const res = await client.listQuestionnairesAcrossTeam(opts.teamId, params);
+      output(res, opts.format, () => formatQuestionnaireTable(res.questionnaires, { showProject: true }));
+      return;
+    }
+
     const params: Record<string, string> = {};
     if (opts.appId) params.app_id = opts.appId;
     if (opts.active) params.is_active = "true";
     if (opts.inactive) params.is_active = "false";
     if (opts.limit) params.limit = String(opts.limit);
     if (opts.cursor) params.cursor = opts.cursor;
-    const res = await client.listQuestionnaires(opts.projectId, params);
+    const res = await client.listQuestionnaires(opts.projectId!, params);
     output(res, opts.format, () => {
       const out: string[] = [formatQuestionnaireTable(res.questionnaires)];
       const hint = paginationHint(res);
