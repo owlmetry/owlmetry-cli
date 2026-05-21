@@ -23,6 +23,7 @@ import { ratingsCommand } from "./commands/ratings.js";
 import { adsCommand } from "./commands/ads.js";
 import { attachmentsCommand } from "./commands/attachments.js";
 import { notificationsCommand } from "./commands/notifications.js";
+import { statsCommand } from "./commands/stats.js";
 
 declare const __CLI_VERSION__: string;
 
@@ -63,6 +64,7 @@ program.addCommand(ratingsCommand);
 program.addCommand(adsCommand);
 program.addCommand(attachmentsCommand);
 program.addCommand(notificationsCommand);
+program.addCommand(statsCommand);
 
 program.parseAsync().catch((err: unknown) => {
   const format = program.opts().format as string;

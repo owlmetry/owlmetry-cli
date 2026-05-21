@@ -78,6 +78,10 @@ import type {
   MarkAllReadResponse,
   ProjectResponse,
   ProjectDetailResponse,
+  StatsBucketedResponse,
+  StatsBucketedQueryParams,
+  StatsGrain,
+  StatsKind,
   StoredEventResponse,
   UpdateAppRequest,
   UpdateProjectRequest,
@@ -727,6 +731,31 @@ export class OwlmetryClient {
       throw new ApiError(response.status, `Download failed: ${response.statusText}`);
     }
     return new Uint8Array(await response.arrayBuffer());
+  }
+
+  // Stats — daily / hourly time-series rollups for sparklines and trend pages.
+  // Both project-scoped and team-scoped variants are exposed; the caller picks
+  // whichever fits the surface (CLI command takes --project-id XOR --team-id).
+  async queryStatsBucketed(
+    kind: StatsKind,
+    grain: StatsGrain,
+    params: StatsBucketedQueryParams,
+  ): Promise<StatsBucketedResponse> {
+    const stringParams: Record<string, string | undefined> = {
+      team_id: params.team_id,
+      app_id: params.app_id,
+      days: params.days?.toString(),
+      hours: params.hours?.toString(),
+      from: params.from,
+      to: params.to,
+      excluding_current: params.excluding_current === false ? "false" : undefined,
+      data_mode: params.data_mode,
+      slug: params.slug,
+    };
+    const path = params.project_id
+      ? `/v1/projects/${params.project_id}/stats/${kind}/${grain}`
+      : `/v1/stats/${kind}/${grain}`;
+    return this.request<StatsBucketedResponse>("GET", path, { params: stringParams });
   }
 
   // Audit Logs
