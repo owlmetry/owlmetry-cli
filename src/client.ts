@@ -2,6 +2,7 @@ import type {
   AppResponse,
   AppUsersResponse,
   AppUsersQueryParams,
+  UserLocalesResponse,
   AttachmentListResponse,
   AttachmentQuotaUsage,
   AttachmentSummary,
@@ -199,6 +200,18 @@ export class OwlmetryClient {
       limit: params.limit?.toString(),
     };
     return this.request<AppUsersResponse>("GET", `/v1/apps/${appId}/users`, { params: stringParams });
+  }
+
+  async listUserLocales(
+    params: { team_id?: string; project_id?: string; app_id?: string } = {},
+  ): Promise<UserLocalesResponse> {
+    return this.request<UserLocalesResponse>("GET", `/v1/users/locales`, {
+      params: {
+        team_id: params.team_id,
+        project_id: params.project_id,
+        app_id: params.app_id,
+      },
+    });
   }
 
   // Events
