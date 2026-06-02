@@ -31,6 +31,11 @@ export const usersCommand = new Command("users")
     parseBillingFlag,
   )
   .addOption(
+    new Option("--data-mode <mode>", "Data mode: production, development, or all")
+      .choices(["production", "development", "all"])
+      .default("production"),
+  )
+  .addOption(
     new Option("--limit <n>", "Max users to return")
       .argParser((v) => parsePositiveInt(v, "--limit")),
   )
@@ -40,6 +45,7 @@ export const usersCommand = new Command("users")
     real?: boolean;
     search?: string;
     billing?: string;
+    dataMode: string;
     limit?: number;
     cursor?: string;
   }, cmd) => {
@@ -51,6 +57,7 @@ export const usersCommand = new Command("users")
       is_anonymous,
       search: opts.search,
       billing_status: opts.billing || undefined,
+      data_mode: opts.dataMode as "production" | "development" | "all",
       limit: opts.limit,
       cursor: opts.cursor,
     });

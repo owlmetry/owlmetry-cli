@@ -1,4 +1,4 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import chalk from "chalk";
 import { countryName, countryFlag } from "../shared/index.js";
 import { createClient } from "../config.js";
@@ -12,12 +12,18 @@ export const localesCommand = new Command("locales")
   .option("--team-id <id>", "Filter to a team")
   .option("--project-id <id>", "Narrow to a project (enables shipped/gap flags)")
   .option("--app-id <id>", "Narrow to an app (enables shipped/gap flags)")
-  .action(async (opts: { teamId?: string; projectId?: string; appId?: string }, cmd) => {
+  .addOption(
+    new Option("--data-mode <mode>", "Data mode: production, development, or all")
+      .choices(["production", "development", "all"])
+      .default("production"),
+  )
+  .action(async (opts: { teamId?: string; projectId?: string; appId?: string; dataMode: string }, cmd) => {
     const { client, globals } = createClient(cmd);
     const result = await client.listUserLocales({
       team_id: opts.teamId,
       project_id: opts.projectId,
       app_id: opts.appId,
+      data_mode: opts.dataMode,
     });
 
     output(globals.format as OutputFormat, result, () => {

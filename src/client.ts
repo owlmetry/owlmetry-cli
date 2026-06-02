@@ -196,6 +196,7 @@ export class OwlmetryClient {
       search: params.search,
       is_anonymous: params.is_anonymous,
       billing_status: params.billing_status,
+      data_mode: params.data_mode,
       cursor: params.cursor,
       limit: params.limit?.toString(),
     };
@@ -203,13 +204,14 @@ export class OwlmetryClient {
   }
 
   async listUserLocales(
-    params: { team_id?: string; project_id?: string; app_id?: string } = {},
+    params: { team_id?: string; project_id?: string; app_id?: string; data_mode?: string } = {},
   ): Promise<UserLocalesResponse> {
     return this.request<UserLocalesResponse>("GET", `/v1/users/locales`, {
       params: {
         team_id: params.team_id,
         project_id: params.project_id,
         app_id: params.app_id,
+        data_mode: params.data_mode,
       },
     });
   }
