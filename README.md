@@ -28,9 +28,11 @@ owlmetry metrics
 owlmetry funnels
 ```
 
+For a web app, pass the site hostname as the bundle ID: `owlmetry apps create --project-id <id> --name "My Site" --platform web --bundle-id app.example.com`.
+
 ## AI Skills
 
-Owlmetry's three Claude Code skills (`owlmetry-cli`, `owlmetry-node`, `owlmetry-swift`) live in the [owlmetry-skills](https://github.com/owlmetry/owlmetry-skills) plugin marketplace. Run:
+Owlmetry's six Claude Code skills (`owlmetry-cli`, `owlmetry-swift`, `owlmetry-android`, `owlmetry-browser`, `owlmetry-node`, `owlmetry-investigate-issues`) live in the [owlmetry-skills](https://github.com/owlmetry/owlmetry-skills) plugin marketplace. Run:
 
 ```bash
 owlmetry skills

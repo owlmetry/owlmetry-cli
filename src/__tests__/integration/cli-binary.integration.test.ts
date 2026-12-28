@@ -84,6 +84,9 @@ describe.skipIf(!TEST_ENDPOINT)("integration: CLI binary", () => {
       expect(output).toContain("owlmetry-cli");
       expect(output).toContain("owlmetry-node");
       expect(output).toContain("owlmetry-swift");
+      expect(output).toContain("owlmetry-android");
+      expect(output).toContain("owlmetry-browser");
+      expect(output).toContain("owlmetry-investigate-issues");
     });
   });
 
