@@ -1,6 +1,15 @@
 import { Command } from "commander";
 import chalk from "chalk";
 
+const SKILL_NAMES = [
+  "owlmetry-cli",
+  "owlmetry-swift",
+  "owlmetry-android",
+  "owlmetry-browser",
+  "owlmetry-node",
+  "owlmetry-investigate-issues",
+];
+
 export const skillsCommand = new Command("skills")
   .description("Show how to install the Owlmetry Claude Code skills")
   .action(() => {
@@ -10,7 +19,11 @@ export const skillsCommand = new Command("skills")
     console.log(chalk.cyan("    /plugin marketplace add owlmetry/owlmetry-skills"));
     console.log(chalk.cyan("    /plugin install owlmetry@owlmetry-skills"));
     console.log();
-    console.log("  Installs three skills — " + chalk.cyan("owlmetry-cli") + ", " + chalk.cyan("owlmetry-node") + ", " + chalk.cyan("owlmetry-swift") + ".");
+    console.log("  Installs these skills:");
+    for (const name of SKILL_NAMES) {
+      console.log("    - " + chalk.cyan(name));
+    }
+    console.log();
     console.log("  Source: " + chalk.dim("https://github.com/owlmetry/owlmetry-skills"));
     console.log();
     console.log(chalk.dim("  For non–Claude Code agents, clone the repo and copy the skill folders into your"));

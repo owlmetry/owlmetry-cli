@@ -40,9 +40,10 @@ appsCommand
       .choices([...APP_PLATFORMS])
       .makeOptionMandatory(),
   )
-  .option("--bundle-id <bundleId>", "Bundle identifier (required for non-backend platforms)")
+  .option("--bundle-id <bundleId>", "Bundle identifier (required for non-backend platforms; for web use the site hostname, e.g. app.example.com)")
   .action(async (opts: { projectId: string; name: string; platform: string; bundleId?: string }, cmd: Command) => {
-    if (opts.platform !== "backend" && !opts.bundleId) {
+    const bundleId = opts.bundleId?.trim();
+    if (opts.platform !== "backend" && !bundleId) {
       console.error("Error: --bundle-id is required for non-backend platforms");
       process.exit(1);
     }
@@ -52,7 +53,7 @@ appsCommand
       project_id: opts.projectId,
       name: opts.name,
       platform: opts.platform as AppPlatform,
-      ...(opts.bundleId ? { bundle_id: opts.bundleId } : {}),
+      ...(bundleId ? { bundle_id: bundleId } : {}),
     });
     output(globals.format, app, () => formatAppDetail(app));
   });
